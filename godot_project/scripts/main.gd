@@ -295,54 +295,55 @@ func _save_shot(filename: String) -> void:
 	print("SAVED_SHOT: /tmp/" + filename)
 
 
-func _run_shot_harness(delta: float) -> void:
-	_shot_timer += delta
-	if _shot_stage == 0 and _shot_timer > 1.2:
+func _run_shot_harness(_delta: float) -> void:
+	_shot_timer += 1.0
+	var f = int(_shot_timer)
+	if _shot_stage == 0 and f >= 3:
 		_save_shot("shot_title.png")
 		_start_game()
 		_shot_stage = 1
 		_shot_timer = 0.0
-	elif _shot_stage == 1 and _shot_timer > 0.7:
+	elif _shot_stage == 1 and f >= 2:
 		_player.global_position = Vector3(-0.5, 0.2, 11.5)
 		_player._yaw = -0.10
 		_player._pitch = -0.02
 		_shot_stage = 2
 		_shot_timer = 0.0
-	elif _shot_stage == 2 and _shot_timer > 0.45:
+	elif _shot_stage == 2 and f >= 3:
 		_save_shot("shot_courtyard_hip.png")
-		# Trigger ADS & shot for muzzle flash check
 		_player.weapon_sys._ads_blend = 1.0
+		_player.weapon_sys._weapon_pivot.position = _player.weapon_sys._weapons[0]["ads_pos"]
+		_player.weapon_sys._weapon_pivot.rotation = _player.weapon_sys._weapons[0]["ads_rot"]
+		_player.camera.fov = 56.0
 		_player.weapon_sys._fire_shot(_player.weapon_sys._weapons[0])
 		_shot_stage = 3
 		_shot_timer = 0.0
-	elif _shot_stage == 3 and _shot_timer > 0.04:
+	elif _shot_stage == 3 and f >= 1:
 		_save_shot("shot_courtyard_ads_fire.png")
-		# Jump into warehouse god-ray interior
 		_player.weapon_sys._ads_blend = 0.0
+		_player.camera.fov = 80.0
 		_player.global_position = Vector3(-1.5, 0.2, -6.5)
 		_player._yaw = -0.08
 		_player._pitch = 0.04
 		_spawn_wave(1)
 		_shot_stage = 4
 		_shot_timer = 0.0
-	elif _shot_stage == 4 and _shot_timer > 0.6:
+	elif _shot_stage == 4 and f >= 3:
 		_save_shot("shot_warehouse.png")
-		# Switch to M17 sidearm & view Security Intel Room
 		_player.weapon_sys._select_weapon(1)
 		_player.global_position = Vector3(-8.5, 0.2, -24.5)
 		_player._yaw = 1.25
 		_player._pitch = -0.15
 		_shot_stage = 5
 		_shot_timer = 0.0
-	elif _shot_stage == 5 and _shot_timer > 0.5:
+	elif _shot_stage == 5 and f >= 3:
 		_save_shot("shot_intel_pistol.png")
-		# View Extraction LZ flare smoke
 		_player.weapon_sys._select_weapon(0)
 		_player.global_position = Vector3(-1.5, 0.2, -37.0)
 		_player._yaw = -0.10
 		_player._pitch = 0.0
 		_shot_stage = 6
 		_shot_timer = 0.0
-	elif _shot_stage == 6 and _shot_timer > 0.6:
+	elif _shot_stage == 6 and f >= 3:
 		_save_shot("shot_extract_lz.png")
 		get_tree().quit(0)
