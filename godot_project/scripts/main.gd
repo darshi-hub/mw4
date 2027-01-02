@@ -47,6 +47,10 @@ func _ready() -> void:
 	_hud.restart_requested.connect(_start_game)
 	_hud.quality_selected.connect(_apply_quality)
 
+	var touch_ui := TouchControls.new()
+	touch_ui.name = "TouchControls"
+	add_child(touch_ui)
+
 	_spawn_wave(0)
 	_apply_quality(GameState.quality_level)
 	GameState.set_mode(GameState.Mode.TITLE)

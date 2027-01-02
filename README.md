@@ -18,6 +18,7 @@ A hyperrealistic bodycam tactical CQB first-person shooter built in **Godot 4.8*
   - **Zone D — Extraction LZ**: Billowing green smoke flare pad with final ambush.
 - **Tactical Enemy AI**: Articulated PMC operators with limb-aware hitboxes (`head` / `torso` / `limb`), line-of-sight combat, gunfire hearing radius, cover strafing, suppression bursts, tracers, supersonic bullet whiz, reload state, flashbang stun, and collapse animations.
 - **Procedural Combat Audio**: 35 synthesized 44.1 kHz WAV assets covering supersonic muzzle cracks with CQB concrete reverb tails, suppressed puffs, brass clinks, reload foley, wet footsteps, surface impacts, seamless rain ambience, radio chirps, heartbeat pulse, and tinnitus.
+- **Mobile & Multi-Touch Controls**: Auto-detected on Android, iOS, and touchscreens (plus a manual `TOUCH: ON/OFF` toggle). Includes a left virtual joystick (push far forward to sprint), right-side drag-to-aim look pad, `FIRE`, `ADS` toggle, `RLD`, `JMP`, `CRH` toggle, `Q`/`E` lean buttons, `M84` flashbang, `SWAP` weapon button, and a compact `FL`/`LSR`/`SUP`/`MOD` attachment strip.
 
 ## Controls
 | Key | Action |

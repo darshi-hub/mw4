@@ -190,13 +190,29 @@ func _physics_process(delta: float) -> void:
 	elif GameState.player_health < 100.0:
 		GameState.player_health = minf(100.0, GameState.player_health + delta * 6.0)
 
-	# Crouch & Lean
-	var crouching = Input.is_action_pressed("crouch")
-	var lean_in = Input.get_axis("lean_left", "lean_right") # Q=-1, E=+1
+	# Apply mobile touch look drag delta
+	if GameState.touch_look != Vector2.ZERO:
+		var t_sens = _mouse_sens * 1.35
+		_yaw -= GameState.touch_look.x * t_sens
+		_pitch = clampf(_pitch - GameState.touch_look.y * t_sens, -1.32, 1.32)
+		weapon_sys.add_mouse_sway(GameState.touch_look)
+		GameState.touch_look = Vector2.ZERO
+
+	# Flashbang queued from touch button
+	if GameState.touch_flash_queued:
+		GameState.touch_flash_queued = false
+		_throw_flashbang()
+
+	# Crouch & Lean (keyboard + touch)
+	var crouching = Input.is_action_pressed("crouch") or GameState.touch_crouch
+	var lean_in = Input.get_axis("lean_left", "lean_right") + GameState.touch_lean # Q=-1, E=+1
+	lean_in = clampf(lean_in, -1.0, 1.0)
 	_cur_lean = lerpf(_cur_lean, lean_in, delta * 10.0)
 
 	var in_vec = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
-	var is_sprinting = Input.is_action_pressed("sprint") and in_vec.y < -0.2 and not crouching and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	if GameState.touch_move.length() > 0.05:
+		in_vec = GameState.touch_move
+	var is_sprinting = (Input.is_action_pressed("sprint") or GameState.touch_sprint) and in_vec.y < -0.2 and not crouching and not (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or GameState.touch_ads)
 	var target_spd = CROUCH_SPEED if crouching else (SPRINT_SPEED if is_sprinting else WALK_SPEED)
 
 	var move_dir = (transform.basis * Vector3(in_vec.x, 0, in_vec.y)).normalized()
@@ -206,7 +222,9 @@ func _physics_process(delta: float) -> void:
 
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
-	elif Input.is_action_just_pressed("jump") and not crouching:
+		GameState.touch_jump_queued = false
+	elif (Input.is_action_just_pressed("jump") or GameState.touch_jump_queued) and not crouching:
+		GameState.touch_jump_queued = false
 		velocity.y = JUMP_VEL
 		AudioMgr.play_variant("step_wet", 4, -7.0, 0.08)
 

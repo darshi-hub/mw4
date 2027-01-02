@@ -288,19 +288,27 @@ func handle_input(is_sprinting: bool, move_speed_ratio: float, delta: float) -> 
 		_select_weapon(0)
 	if Input.is_action_just_pressed("weapon_2"):
 		_select_weapon(1)
-	if Input.is_action_just_pressed("reload"):
+	if GameState.touch_swap_queued:
+		GameState.touch_swap_queued = false
+		_select_weapon((_cur_idx + 1) % _weapons.size())
+	if Input.is_action_just_pressed("reload") or GameState.touch_reload_queued:
+		GameState.touch_reload_queued = false
 		start_reload()
-	if Input.is_action_just_pressed("toggle_light"):
+	if Input.is_action_just_pressed("toggle_light") or GameState.touch_light_queued:
+		GameState.touch_light_queued = false
 		toggle_flashlight()
-	if Input.is_action_just_pressed("toggle_laser"):
+	if Input.is_action_just_pressed("toggle_laser") or GameState.touch_laser_queued:
+		GameState.touch_laser_queued = false
 		toggle_laser()
-	if Input.is_action_just_pressed("fire_mode"):
+	if Input.is_action_just_pressed("fire_mode") or GameState.touch_mode_queued:
+		GameState.touch_mode_queued = false
 		toggle_fire_mode()
-	if Input.is_action_just_pressed("toggle_suppressor"):
+	if Input.is_action_just_pressed("toggle_suppressor") or GameState.touch_supp_queued:
+		GameState.touch_supp_queued = false
 		toggle_suppressor()
 
 	var w = _weapons[_cur_idx]
-	var ads_pressed = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not is_sprinting and not _reloading and _tuck_amount < 0.5
+	var ads_pressed = (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or GameState.touch_ads) and not is_sprinting and not _reloading and _tuck_amount < 0.5
 	GameState.is_ads = ads_pressed
 	_ads_blend = lerpf(_ads_blend, 1.0 if ads_pressed else 0.0, delta * 12.0)
 
@@ -354,7 +362,7 @@ func handle_input(is_sprinting: bool, move_speed_ratio: float, delta: float) -> 
 
 	# Firing logic
 	_fire_timer = maxf(0.0, _fire_timer - delta)
-	var trigger_held = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var trigger_held = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or GameState.touch_fire
 	var want_fire = trigger_held if w["auto"] else (trigger_held and not _trigger_held_prev)
 	_trigger_held_prev = trigger_held
 

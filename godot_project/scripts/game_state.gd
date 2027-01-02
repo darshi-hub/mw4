@@ -50,6 +50,24 @@ var interact_progress: float = 0.0
 var player_yaw: float = 0.0
 var player_pos: Vector3 = Vector3.ZERO
 
+# Mobile / Touch Controls State
+var touch_controls_enabled: bool = false
+var touch_move: Vector2 = Vector2.ZERO
+var touch_look: Vector2 = Vector2.ZERO
+var touch_fire: bool = false
+var touch_ads: bool = false
+var touch_sprint: bool = false
+var touch_crouch: bool = false
+var touch_lean: float = 0.0
+var touch_jump_queued: bool = false
+var touch_reload_queued: bool = false
+var touch_swap_queued: bool = false
+var touch_flash_queued: bool = false
+var touch_light_queued: bool = false
+var touch_laser_queued: bool = false
+var touch_supp_queued: bool = false
+var touch_mode_queued: bool = false
+
 
 func reset_mission() -> void:
 	phase = 0
