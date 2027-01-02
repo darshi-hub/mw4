@@ -14,6 +14,7 @@ uniform float exposure_mult = 1.0;
 uniform float damage_amount = 0.0;
 uniform float suppression_amount = 0.0;
 uniform float flash_white = 0.0;
+uniform float nvg_amount = 0.0;
 uniform float quality_level = 2.0; // 2=HIGH, 1=MED, 0=PERF
 
 float hash12(vec2 p) {
@@ -109,6 +110,16 @@ void fragment() {
 	float vig = smoothstep(0.84, 0.30, r * (1.0 + suppression_amount * 0.35 + damage_amount * 0.25));
 	col *= mix(1.0 - vignette_strength, 1.0, vig);
 	col *= edge_mask;
+
+	// PVS-31 Night Vision Goggles (green phosphor tube amplification + reticle vignette)
+	if (nvg_amount > 0.01) {
+		float nl = clamp(dot(col, vec3(0.299, 0.587, 0.114)) * 2.15 + 0.04, 0.0, 1.0);
+		float nvg_grain = (hash12(base_uv * 640.0 + vec2(fract(time_sec * 31.1) * 211.0, fract(time_sec * 19.3) * 149.0)) - 0.5) * 0.10;
+		vec3 nvg_col = vec3(nl * 0.22, pow(nl, 0.85) * 1.18 + nvg_grain, nl * 0.30);
+		float tube_mask = smoothstep(0.68, 0.44, r);
+		nvg_col *= mix(0.22, 1.0, tube_mask);
+		col = mix(col, nvg_col, clamp(nvg_amount, 0.0, 1.0));
+	}
 
 	// Flashbang blinding white-out afterimage
 	col = mix(col, vec3(0.98, 0.99, 1.0), clamp(flash_white, 0.0, 1.0));

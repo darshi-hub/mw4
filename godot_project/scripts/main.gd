@@ -209,13 +209,41 @@ func _spawn_wave(phase_id: int) -> void:
 
 func _on_enemy_died(_enemy: EnemyOperator, is_headshot: bool) -> void:
 	GameState.kills += 1
+	GameState.score += 150 if is_headshot else 100
 	if is_headshot:
 		GameState.headshots += 1
+		GameState.feed_message.emit("HOSTILE DOWN  [HEADSHOT]  +150", Color(0.98, 0.36, 0.28))
+	else:
+		GameState.feed_message.emit("HOSTILE DOWN  +100", Color(0.92, 0.94, 0.90))
+
+	# Every 4 kills grants a tactical resupply drop
+	if GameState.kills % 4 == 0 and GameState.game_mode != GameState.GameMode.KILLHOUSE:
+		GameState.flashbangs = mini(GameState.flashbangs + 1, 5)
+		GameState.spare_plates = mini(GameState.spare_plates + 1, 4)
+		_player.weapon_sys._weapons[0]["reserve"] += 30
+		AudioMgr.play_2d("radio_chirp", -1.5, 1.2)
+		GameState.feed_message.emit("RESUPPLY: +1 M84  +1 PLATE  +30 RDS", Color(0.36, 0.90, 0.56))
+
 	GameState.hostiles_alive = get_tree().get_nodes_in_group("enemies").size()
 	GameState.stats_updated.emit()
 
 	if GameState.hostiles_alive == 0:
-		if GameState.phase == 0:
+		if GameState.game_mode == GameState.GameMode.SURVIVAL:
+			GameState.wave_number += 1
+			GameState.score += 250
+			GameState.flashbangs = mini(GameState.flashbangs + 1, 5)
+			GameState.spare_plates = mini(GameState.spare_plates + 1, 4)
+			_player.weapon_sys._weapons[0]["reserve"] += 60
+			AudioMgr.play_2d("radio_chirp", 0.0, 1.15)
+			GameState.feed_message.emit("WAVE %d INCOMING — RESUPPLIED" % GameState.wave_number, Color(0.96, 0.80, 0.32))
+			_spawn_wave((GameState.wave_number - 1) % 4)
+			GameState.set_objective("SURVIVAL WAVE %d — HOLD COMPOUND" % GameState.wave_number, Vector3(0, 1.5, -12))
+		elif GameState.game_mode == GameState.GameMode.KILLHOUSE:
+			if GameState.best_killhouse_time <= 0.0 or GameState.elapsed_time < GameState.best_killhouse_time:
+				GameState.best_killhouse_time = GameState.elapsed_time
+			AudioMgr.play_2d("radio_chirp", 0.0, 1.3)
+			GameState.set_mode(GameState.Mode.VICTORY)
+		elif GameState.phase == 0:
 			GameState.phase = 1
 			AudioMgr.play_2d("radio_chirp", -1.0, 1.05)
 			_spawn_wave(1)
@@ -225,9 +253,6 @@ func _on_enemy_died(_enemy: EnemyOperator, is_headshot: bool) -> void:
 			AudioMgr.play_2d("radio_chirp", -1.0, 1.12)
 			_spawn_wave(2)
 			GameState.set_objective("SECURE INTEL LAPTOP (COMMAND ROOM)", Vector3(-11.8, 1.2, -26.3))
-		elif GameState.phase == 2 and not GameState.intel_collected:
-			# Still need to decrypt laptop; spawn extraction defenders once collected
-			pass
 
 
 func _start_game() -> void:
@@ -236,8 +261,16 @@ func _start_game() -> void:
 	_player.reset_player()
 	_player.camera.current = true
 	_title_cam.current = false
-	_spawn_wave(0)
-	GameState.set_objective("BREACH COURTYARD — NEUTRALIZE HOSTILES", Vector3(0, 1.5, 2.0))
+	if GameState.game_mode == GameState.GameMode.SURVIVAL:
+		_spawn_wave(0)
+		GameState.set_objective("SURVIVAL WAVE 1 — HOLD COMPOUND", Vector3(0, 1.5, 2.0))
+	elif GameState.game_mode == GameState.GameMode.KILLHOUSE:
+		_spawn_wave(1)
+		_player.global_position = Vector3(0, 0.2, -1.5)
+		GameState.set_objective("KILLHOUSE DRILL — CLEAR ALL TARGETS FAST", Vector3(0, 1.5, -16))
+	else:
+		_spawn_wave(0)
+		GameState.set_objective("BREACH COURTYARD — NEUTRALIZE HOSTILES", Vector3(0, 1.5, 2.0))
 	GameState.set_mode(GameState.Mode.PLAYING)
 	AudioMgr.play_2d("radio_chirp", -2.0, 1.0)
 
@@ -268,13 +301,14 @@ func _process(delta: float) -> void:
 		_post_mat.set_shader_parameter("damage_amount", 0.0)
 		_post_mat.set_shader_parameter("suppression_amount", 0.0)
 		_post_mat.set_shader_parameter("flash_white", 0.0)
+		_post_mat.set_shader_parameter("nvg_amount", 0.0)
 		_level.update(delta, _title_cam.global_position, _time_sec)
 		return
 
 	if GameState.mode == GameState.Mode.PLAYING:
 		GameState.elapsed_time += delta
-		# Spawn LZ extraction ambush when player finishes intel decrypt
-		if GameState.phase == 3 and get_tree().get_nodes_in_group("enemies").is_empty():
+		# Spawn LZ extraction ambush when player finishes intel decrypt (Campaign only)
+		if GameState.game_mode == GameState.GameMode.CAMPAIGN and GameState.phase == 3 and get_tree().get_nodes_in_group("enemies").is_empty():
 			_spawn_wave(3)
 
 	# Bodycam auto-exposure simulation (boosts subtly when entering darker warehouse interior)
@@ -286,6 +320,7 @@ func _process(delta: float) -> void:
 	_post_mat.set_shader_parameter("damage_amount", fx["damage"])
 	_post_mat.set_shader_parameter("suppression_amount", fx["suppression"])
 	_post_mat.set_shader_parameter("flash_white", fx["flash"])
+	_post_mat.set_shader_parameter("nvg_amount", 1.0 if GameState.nvg_on else 0.0)
 
 	_level.update(delta, _player.global_position, _time_sec)
 

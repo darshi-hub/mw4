@@ -99,6 +99,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_G:
 			_throw_flashbang()
+		elif event.keycode == KEY_N:
+			_toggle_nvg()
+		elif event.keycode == KEY_4:
+			_use_armor_plate()
 
 
 func _on_weapon_fired(recoil_p: float, recoil_y: float, tr: float) -> void:
@@ -167,6 +171,24 @@ func _throw_flashbang() -> void:
 	GameState.stats_updated.emit()
 
 
+func _toggle_nvg() -> void:
+	GameState.nvg_on = not GameState.nvg_on
+	AudioMgr.play_2d("tac_click", -3.0, 1.4 if GameState.nvg_on else 0.78)
+	GameState.feed_message.emit("PVS-31 NVG  " + ("ENGAGED" if GameState.nvg_on else "STOWED"), Color(0.32, 0.96, 0.44) if GameState.nvg_on else Color(0.76, 0.80, 0.76))
+	GameState.stats_updated.emit()
+
+
+func _use_armor_plate() -> void:
+	if GameState.spare_plates <= 0 or GameState.player_armor >= 99.0:
+		return
+	GameState.spare_plates -= 1
+	GameState.player_armor = minf(100.0, GameState.player_armor + 55.0)
+	_trauma = minf(1.0, _trauma + 0.14)
+	AudioMgr.play_2d("reload_magin", -2.5, 0.92)
+	GameState.feed_message.emit("PLATE INSERTED  (%d LEFT)" % GameState.spare_plates, Color(0.42, 0.78, 0.98))
+	GameState.stats_updated.emit()
+
+
 func get_post_effects() -> Dictionary:
 	return {
 		"damage": clampf(_damage_flash + clampf((45.0 - GameState.player_health) / 55.0, 0.0, 0.7), 0.0, 1.0),
@@ -198,10 +220,16 @@ func _physics_process(delta: float) -> void:
 		weapon_sys.add_mouse_sway(GameState.touch_look)
 		GameState.touch_look = Vector2.ZERO
 
-	# Flashbang queued from touch button
+	# Flashbang, NVG, and Armor Plate queued from touch buttons
 	if GameState.touch_flash_queued:
 		GameState.touch_flash_queued = false
 		_throw_flashbang()
+	if GameState.touch_nvg_queued:
+		GameState.touch_nvg_queued = false
+		_toggle_nvg()
+	if GameState.touch_plate_queued:
+		GameState.touch_plate_queued = false
+		_use_armor_plate()
 
 	# Crouch & Lean (keyboard + touch)
 	var crouching = Input.is_action_pressed("crouch") or GameState.touch_crouch
@@ -212,7 +240,12 @@ func _physics_process(delta: float) -> void:
 	var in_vec = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 	if GameState.touch_move.length() > 0.05:
 		in_vec = GameState.touch_move
-	var is_sprinting = (Input.is_action_pressed("sprint") or GameState.touch_sprint) and in_vec.y < -0.2 and not crouching and not (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or GameState.touch_ads)
+	var wants_sprint = (Input.is_action_pressed("sprint") or GameState.touch_sprint) and in_vec.y < -0.2 and not crouching and not (GameState.touch_ads if GameState.touch_controls_enabled else Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
+	var is_sprinting = wants_sprint and GameState.player_stamina > 8.0
+	if is_sprinting:
+		GameState.player_stamina = maxf(0.0, GameState.player_stamina - delta * 24.0)
+	else:
+		GameState.player_stamina = minf(100.0, GameState.player_stamina + delta * (18.0 if crouching else 14.0))
 	var target_spd = CROUCH_SPEED if crouching else (SPRINT_SPEED if is_sprinting else WALK_SPEED)
 
 	var move_dir = (transform.basis * Vector3(in_vec.x, 0, in_vec.y)).normalized()

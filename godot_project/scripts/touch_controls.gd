@@ -142,7 +142,11 @@ func _build_ui() -> void:
 	)
 	_btn_rects.append(lean_r)
 
-	# Attachment toggle strip (top-right under bodycam timestamp)
+	# Attachment & tactical toggle strip (top-right under bodycam timestamp)
+	var nvg_btn = _add_touch_btn("NVG", Control.PRESET_TOP_RIGHT, Vector2(-314, 88), Vector2(44, 34), Color(0.10, 0.28, 0.14, 0.64), 11,
+		func(): GameState.touch_nvg_queued = true, func(): pass)
+	var plt_btn = _add_touch_btn("PLT", Control.PRESET_TOP_RIGHT, Vector2(-264, 88), Vector2(44, 34), Color(0.14, 0.24, 0.34, 0.64), 11,
+		func(): GameState.touch_plate_queued = true, func(): pass)
 	var fl_btn = _add_touch_btn("FL", Control.PRESET_TOP_RIGHT, Vector2(-214, 88), Vector2(44, 34), Color(0.16, 0.19, 0.20, 0.58), 11,
 		func(): GameState.touch_light_queued = true, func(): pass)
 	var lsr_btn = _add_touch_btn("LSR", Control.PRESET_TOP_RIGHT, Vector2(-164, 88), Vector2(44, 34), Color(0.16, 0.19, 0.20, 0.58), 11,
@@ -151,7 +155,7 @@ func _build_ui() -> void:
 		func(): GameState.touch_supp_queued = true, func(): pass)
 	var mod_btn = _add_touch_btn("MOD", Control.PRESET_TOP_RIGHT, Vector2(-64, 88), Vector2(44, 34), Color(0.16, 0.19, 0.20, 0.58), 11,
 		func(): GameState.touch_mode_queued = true, func(): pass)
-	_btn_rects.append_array([fl_btn, lsr_btn, sup_btn, mod_btn])
+	_btn_rects.append_array([nvg_btn, plt_btn, fl_btn, lsr_btn, sup_btn, mod_btn])
 
 
 func _make_btn(txt: String, sz: Vector2, bg: Color, font_sz: int) -> Button:

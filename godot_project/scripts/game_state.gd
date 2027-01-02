@@ -7,14 +7,20 @@ signal stats_updated()
 signal quality_changed(level: int)
 signal flash_event(pos: Vector3, strength: float)
 signal hit_marker(is_kill: bool, is_headshot: bool)
+signal feed_message(text: String, col: Color)
 
 enum Mode { TITLE, PLAYING, PAUSED, VICTORY, DEAD }
+enum GameMode { CAMPAIGN, SURVIVAL, KILLHOUSE }
 
 var mode: Mode = Mode.TITLE
+var game_mode: GameMode = GameMode.CAMPAIGN
 var quality_level: int = 2 # 2=HIGH, 1=MED, 0=PERF
 
-# Mission progress
+# Mission / Mode progress
 var phase: int = 0 # 0=Courtyard Breach, 1=Warehouse Clear, 2=Intel Recovery, 3=Extract LZ
+var wave_number: int = 1
+var score: int = 0
+var best_killhouse_time: float = 0.0
 var objective_text: String = "BREACH SECTOR 04 COURTYARD"
 var objective_target: Vector3 = Vector3(0, 1.5, -14)
 var hostiles_alive: int = 0
@@ -30,7 +36,7 @@ var elapsed_time: float = 0.0
 var damage_taken: int = 0
 var bodycam_fisheye: bool = true
 
-# Weapon display mirrors
+# Weapon & tactical display mirrors
 var weapon_name: String = "M4A1 SOPMOD"
 var ammo_mag: int = 30
 var ammo_mag_max: int = 30
@@ -39,9 +45,12 @@ var fire_mode: String = "AUTO"
 var suppressed: bool = true
 var laser_on: bool = true
 var flashlight_on: bool = true
+var nvg_on: bool = false
 var flashbangs: int = 3
+var spare_plates: int = 2
 var player_health: float = 100.0
 var player_armor: float = 100.0
+var player_stamina: float = 100.0
 var is_reloading: bool = false
 var is_ads: bool = false
 var is_interacting: bool = false
@@ -67,10 +76,14 @@ var touch_light_queued: bool = false
 var touch_laser_queued: bool = false
 var touch_supp_queued: bool = false
 var touch_mode_queued: bool = false
+var touch_nvg_queued: bool = false
+var touch_plate_queued: bool = false
 
 
 func reset_mission() -> void:
 	phase = 0
+	wave_number = 1
+	score = 0
 	objective_text = "BREACH COURTYARD — NEUTRALIZE HOSTILES"
 	objective_target = Vector3(0, 1.5, -12)
 	hostiles_alive = 0
@@ -83,8 +96,11 @@ func reset_mission() -> void:
 	elapsed_time = 0.0
 	damage_taken = 0
 	flashbangs = 3
+	spare_plates = 2
+	nvg_on = false
 	player_health = 100.0
 	player_armor = 100.0
+	player_stamina = 100.0
 	is_reloading = false
 	is_ads = false
 	is_interacting = false

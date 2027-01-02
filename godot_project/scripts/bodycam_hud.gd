@@ -16,6 +16,9 @@ var _status_lbl: Label
 var _vitals_lbl: Label
 var _health_bar: ColorRect
 var _armor_bar: ColorRect
+var _stamina_bar: ColorRect
+var _feed_lbl: Label
+var _feed_timer: float = 0.0
 var _interact_panel: Control
 var _interact_lbl: Label
 var _interact_fill: ColorRect
@@ -30,6 +33,7 @@ var _end_panel: Control
 var _end_title: Label
 var _end_stats: Label
 var _q_buttons: Array[Button] = []
+var _m_buttons: Array[Button] = []
 
 var _ms_base: float = 0.0
 var _blink_t: float = 0.0
@@ -43,6 +47,7 @@ func _ready() -> void:
 	GameState.objective_changed.connect(_on_objective_changed)
 	GameState.stats_updated.connect(_refresh_stats)
 	GameState.hit_marker.connect(_on_hit_marker)
+	GameState.feed_message.connect(_on_feed_message)
 	_on_state_changed("TITLE")
 
 
@@ -108,6 +113,10 @@ func _build_ui() -> void:
 	_objective_lbl = _make_label("BREACH COURTYARD", 14, Color(0.92, 0.86, 0.56, 0.92))
 	obj_box.add_child(_objective_lbl)
 
+	_feed_lbl = _make_label("", 13, Color(0.92, 0.95, 0.90, 0.92))
+	_feed_lbl.position = Vector2(26, 86)
+	_hud_playing.add_child(_feed_lbl)
+
 	# Top-center minimalist tactical compass tape
 	_compass_lbl = _make_label("N   ·   NE   ·   E", 14, Color(0.88, 0.90, 0.86, 0.82))
 	_compass_lbl.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -115,17 +124,17 @@ func _build_ui() -> void:
 	_compass_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hud_playing.add_child(_compass_lbl)
 
-	# Bottom-left minimal vitals & plate carrier bars
+	# Bottom-left minimal vitals, plate carrier, & stamina bars
 	var vit_box := VBoxContainer.new()
 	vit_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	vit_box.offset_left = 26
-	vit_box.offset_top = -82
-	vit_box.offset_right = 240
+	vit_box.offset_top = -94
+	vit_box.offset_right = 260
 	vit_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vit_box.add_theme_constant_override("separation", 5)
 	_hud_playing.add_child(vit_box)
 
-	_vitals_lbl = _make_label("HP 100   |   PLATE 100", 12, Color(0.86, 0.89, 0.86, 0.86))
+	_vitals_lbl = _make_label("HP 100   |   PLATE 100  (x2)", 12, Color(0.86, 0.89, 0.86, 0.86))
 	vit_box.add_child(_vitals_lbl)
 
 	var hbg := ColorRect.new()
@@ -145,6 +154,15 @@ func _build_ui() -> void:
 	_armor_bar.size = Vector2(180, 4)
 	abg.add_child(_armor_bar)
 	vit_box.add_child(abg)
+
+	var sbg := ColorRect.new()
+	sbg.color = Color(0.06, 0.07, 0.07, 0.72)
+	sbg.custom_minimum_size = Vector2(180, 3)
+	_stamina_bar = ColorRect.new()
+	_stamina_bar.color = Color(0.92, 0.82, 0.38, 0.82)
+	_stamina_bar.size = Vector2(180, 3)
+	sbg.add_child(_stamina_bar)
+	vit_box.add_child(sbg)
 
 	# Bottom-right minimal weapon & ammo status
 	var wep_box := VBoxContainer.new()
@@ -214,6 +232,22 @@ func _build_ui() -> void:
 	left_card.add_child(_make_label("MW4: BREACH", 48, Color(0.94, 0.96, 0.92, 0.98)))
 	left_card.add_child(_make_label("Tactical CQB Realism  ·  Overcast Dawn  ·  Rain Compound", 15, Color(0.80, 0.84, 0.78, 0.88)))
 
+	var mode_row := HBoxContainer.new()
+	mode_row.add_theme_constant_override("separation", 8)
+	for i in range(3):
+		var mnames = ["CAMPAIGN", "SURVIVAL", "KILLHOUSE"]
+		var mb := _make_btn(mnames[i], Vector2(118, 34), Color(0.14, 0.17, 0.18, 0.88))
+		mb.add_theme_font_size_override("font_size", 12)
+		var mid := i
+		mb.pressed.connect(func():
+			GameState.game_mode = mid as GameState.GameMode
+			_update_m_buttons(mid)
+		)
+		mode_row.add_child(mb)
+		_m_buttons.append(mb)
+	_update_m_buttons(GameState.game_mode)
+	left_card.add_child(mode_row)
+
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 12)
 	var deploy_btn := _make_btn("DEPLOY  [ENTER]", Vector2(210, 48), Color(0.82, 0.22, 0.16, 0.92))
@@ -234,7 +268,7 @@ func _build_ui() -> void:
 	left_card.add_child(btn_row)
 
 	var ctrl_lbl := _make_label(
-		"WASD Move  ·  MOUSE Aim  ·  RMB ADS  ·  LMB Fire  ·  Q/E Lean  ·  C Crouch  ·  SHIFT Sprint\nR Reload  ·  1/2 Switch  ·  G Flashbang  ·  F Flashlight  ·  L Laser  ·  V Auto/Semi  ·  U Suppressor",
+		"WASD Move  ·  MOUSE Aim  ·  RMB ADS  ·  LMB Fire  ·  Q/E Lean  ·  C Crouch  ·  SHIFT Sprint\nR Reload  ·  1/2 Switch  ·  4 Plate  ·  G M84  ·  N NVG  ·  F Light  ·  L Laser  ·  V Auto/Semi  ·  U Supp",
 		12, Color(0.76, 0.80, 0.75, 0.82)
 	)
 	left_card.add_child(ctrl_lbl)
@@ -326,13 +360,27 @@ func _update_q_buttons(lvl: int) -> void:
 		_q_buttons[i].add_theme_stylebox_override("normal", sb)
 
 
+func _update_m_buttons(mid: int) -> void:
+	for i in range(_m_buttons.size()):
+		var sb := _m_buttons[i].get_theme_stylebox("normal").duplicate() as StyleBoxFlat
+		sb.border_color = Color(0.92, 0.34, 0.26, 0.98) if i == mid else Color(0.85, 0.88, 0.82, 0.25)
+		sb.set_border_width_all(2 if i == mid else 1)
+		_m_buttons[i].add_theme_stylebox_override("normal", sb)
+
+
+func _on_feed_message(text: String, col: Color) -> void:
+	_feed_lbl.text = text
+	_feed_lbl.add_theme_color_override("font_color", col)
+	_feed_timer = 2.6
+
+
 func _on_state_changed(st: String) -> void:
 	_title_panel.visible = (st == "TITLE")
 	_hud_playing.visible = (st == "PLAYING")
 	_pause_panel.visible = (st == "PAUSED")
 	_end_panel.visible = (st == "VICTORY" or st == "DEAD")
 	if st == "VICTORY":
-		_end_title.text = "EXTRACTION COMPLETE"
+		_end_title.text = "KILLHOUSE CLEARED" if GameState.game_mode == GameState.GameMode.KILLHOUSE else "EXTRACTION COMPLETE"
 		_end_title.add_theme_color_override("font_color", Color(0.28, 0.92, 0.54))
 		_end_stats.text = _format_aar()
 	elif st == "DEAD":
@@ -344,9 +392,15 @@ func _on_state_changed(st: String) -> void:
 func _format_aar() -> String:
 	var mins = int(GameState.elapsed_time) / 60
 	var secs = int(GameState.elapsed_time) % 60
-	return "TIME  %02d:%02d   |   HOSTILES NEUTRALIZED  %d\nHEADSHOTS  %d   |   ACCURACY  %.1f%%\nSHOTS FIRED  %d   |   DAMAGE TAKEN  %d" % [
-		mins, secs, GameState.kills, GameState.headshots, GameState.get_accuracy(), GameState.shots_fired, GameState.damage_taken
+	var base = "TIME  %02d:%02d   |   HOSTILES NEUTRALIZED  %d\nHEADSHOTS  %d   |   ACCURACY  %.1f%%   |   SCORE  %d\nSHOTS FIRED  %d   |   DAMAGE TAKEN  %d" % [
+		mins, secs, GameState.kills, GameState.headshots, GameState.get_accuracy(), GameState.score, GameState.shots_fired, GameState.damage_taken
 	]
+	if GameState.game_mode == GameState.GameMode.SURVIVAL:
+		base += "\nWAVE REACHED  %d" % GameState.wave_number
+	elif GameState.game_mode == GameState.GameMode.KILLHOUSE:
+		var rating = "S" if GameState.elapsed_time < 22.0 else ("A" if GameState.elapsed_time < 34.0 else ("B" if GameState.elapsed_time < 50.0 else "C"))
+		base += "\nRATING  [ %s ]   |   BEST  %.1fs" % [rating, GameState.best_killhouse_time]
+	return base
 
 
 func _on_objective_changed(text: String, _target: Vector3) -> void:
@@ -368,8 +422,8 @@ func _refresh_stats() -> void:
 	_ammo_lbl.text = "%s  %02d / %03d%s" % [GameState.weapon_name, GameState.ammo_mag, GameState.ammo_reserve, reload_tag]
 	var supp_txt = "SUPP" if GameState.suppressed else "LOUD"
 	var lsr_txt = "LSR ON" if GameState.laser_on else "LSR OFF"
-	var fl_txt = "FL ON" if GameState.flashlight_on else "FL OFF"
-	_status_lbl.text = "%s  ·  %s  ·  %s  ·  %s  ·  M84 x%d" % [GameState.fire_mode, supp_txt, lsr_txt, fl_txt, GameState.flashbangs]
+	var nvg_txt = "NVG ON" if GameState.nvg_on else "NVG"
+	_status_lbl.text = "%s  ·  %s  ·  %s  ·  %s  ·  M84 x%d" % [GameState.fire_mode, supp_txt, lsr_txt, nvg_txt, GameState.flashbangs]
 
 
 func _process(delta: float) -> void:
@@ -389,10 +443,16 @@ func _process(delta: float) -> void:
 		if _hit_timer <= 0.0:
 			_hit_cross.visible = false
 
+	if _feed_timer > 0.0:
+		_feed_timer -= delta
+		if _feed_timer <= 0.0:
+			_feed_lbl.text = ""
+
 	if GameState.mode == GameState.Mode.PLAYING:
-		_vitals_lbl.text = "HP %d   |   PLATE %d" % [int(GameState.player_health), int(GameState.player_armor)]
+		_vitals_lbl.text = "HP %d   |   PLATE %d  (x%d)   |   PTS %d" % [int(GameState.player_health), int(GameState.player_armor), GameState.spare_plates, GameState.score]
 		_health_bar.size.x = 180.0 * clampf(GameState.player_health / 100.0, 0.0, 1.0)
 		_armor_bar.size.x = 180.0 * clampf(GameState.player_armor / 100.0, 0.0, 1.0)
+		_stamina_bar.size.x = 180.0 * clampf(GameState.player_stamina / 100.0, 0.0, 1.0)
 		_interact_panel.visible = GameState.is_interacting
 		if GameState.is_interacting:
 			_interact_lbl.text = GameState.interact_prompt
