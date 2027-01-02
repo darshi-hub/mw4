@@ -92,7 +92,7 @@ func reset_player() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if GameState.mode != GameState.Mode.PLAYING:
 		return
-	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and not GameState.touch_controls_enabled and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 		_yaw -= event.relative.x * _mouse_sens
 		_pitch = clampf(_pitch - event.relative.y * _mouse_sens, -1.32, 1.32)
 		weapon_sys.add_mouse_sway(event.relative)

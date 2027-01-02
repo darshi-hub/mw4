@@ -308,7 +308,7 @@ func handle_input(is_sprinting: bool, move_speed_ratio: float, delta: float) -> 
 		toggle_suppressor()
 
 	var w = _weapons[_cur_idx]
-	var ads_pressed = (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or GameState.touch_ads) and not is_sprinting and not _reloading and _tuck_amount < 0.5
+	var ads_pressed = (GameState.touch_ads if GameState.touch_controls_enabled else Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) and not is_sprinting and not _reloading and _tuck_amount < 0.5
 	GameState.is_ads = ads_pressed
 	_ads_blend = lerpf(_ads_blend, 1.0 if ads_pressed else 0.0, delta * 12.0)
 
@@ -362,7 +362,7 @@ func handle_input(is_sprinting: bool, move_speed_ratio: float, delta: float) -> 
 
 	# Firing logic
 	_fire_timer = maxf(0.0, _fire_timer - delta)
-	var trigger_held = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or GameState.touch_fire
+	var trigger_held = GameState.touch_fire if GameState.touch_controls_enabled else Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var want_fire = trigger_held if w["auto"] else (trigger_held and not _trigger_held_prev)
 	_trigger_held_prev = trigger_held
 
